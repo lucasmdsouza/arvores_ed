@@ -34,6 +34,6 @@ Para executá-lo localmente, basta clonar o repositório e abrir o arquivo `inde
 
 ## Autor
 
-Lucas Morais de Souza — Sistemas de Informação, UFMG.
+Lucas Morais de Souza
 
 [LinkedIn](https://www.linkedin.com/in/lucas-morais-de-souza-804b3623a/) · [GitHub](https://github.com/lucasmdsouza)
