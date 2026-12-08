@@ -31,16 +31,17 @@
     .operations button, .operations select { min-height: 38px; }
     .primary { border-color: var(--accent); background: var(--accent); color: #fff; font-weight: 600; }
     .primary:hover:not(:disabled) { background: #19476f; }
-    .extras { display: flex; flex-wrap: wrap; gap: 7px; margin-left: auto; }
+    .extras { display: flex; flex-wrap: wrap; gap: 7px; margin-left: 0; }
     .extras button { padding-inline: 10px; }
     .input-note { color: var(--muted); margin: 6px 0 10px; font-size: 12px; }
     #input-error { color: #a62828; margin: 5px 0 12px; font-weight: 600; font-size: 13px; }
-    .tree-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 7px; margin: 16px 0 8px; }
+    .tree-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 7px; margin: 0; grid-area: heading; }
     .tree-heading h2 { display: inline; }
-    #tree-description { font-size: 13px; color: var(--muted); margin: 3px 0 0; }
-    .state-pill { font-size: 13px; color: #277441; font-weight: 600; }
+    .state-pill { font-size: 13px; color: #277441; font-weight: 600; margin-top: 3px; white-space: nowrap; }
     .state-pill.warning { color: #a86708; }
-    .visual-grid { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 20px; align-items: start; }
+    .visual-grid { display: grid; grid-template-columns: minmax(0, 1fr) 290px; grid-template-areas: "heading ." "tree history"; column-gap: 20px; row-gap: 8px; align-items: start; margin-top: 16px; }
+    .visual-grid > section { grid-area: tree; min-width: 0; }
+    .visual-grid > aside { grid-area: history; }
     .diagram { border: 1px solid var(--line); }
     .canvas { position: relative; height: 340px; overflow: hidden; }
     .svg-scroll { display: flex; align-items: flex-start; justify-content: safe center; height: 100%; overflow: auto; padding: 10px 12px 10px; }
@@ -119,7 +120,7 @@
       .operations .field:first-child { flex-basis: 100%; }
       #key-input { width: 100%; }
       .extras { margin-top: 2px; }
-      .visual-grid { grid-template-columns: 1fr; gap: 18px; }
+      .visual-grid { grid-template-columns: 1fr; grid-template-areas: "heading" "tree" "history"; gap: 12px; }
       aside { border-left: none; border-top: 1px solid var(--line); padding: 14px 0 0; }
       .canvas { height: 300px; }
       .history-list { max-height: 230px; }
@@ -145,26 +146,29 @@
     <button id="insert" class="primary">Inserir</button>
     <button id="search">Buscar</button>
     <button id="remove">Remover</button>
-    <div class="field" id="degree-box" hidden>
-      <label for="degree">Grau mínimo (t)</label>
-      <select id="degree"><option value="2">2</option><option value="3">3</option><option value="4">4</option></select>
-    </div>
     <div class="extras">
-      <button id="demo"><span id="demo-name">Exemplo</span></button>
       <button id="random">Gerar aleatória</button>
       <button id="clear">Limpar</button>
+    </div>
+    <div class="field" id="replacement-box">
+      <label for="delete-strategy">Remoção com 2 filhos</label>
+      <select id="delete-strategy">
+        <option value="successor">Sucessor</option>
+        <option value="predecessor">Antecessor</option>
+      </select>
+    </div>
+    <div class="field" id="degree-box" hidden>
+      <label for="degree">Grau mínimo (t)</label>
+      <select id="degree" title="Alterar o grau mínimo reinicia a árvore B"><option value="2">2</option><option value="3">3</option><option value="4">4</option></select>
     </div>
   </div>
   <p class="input-note">Inteiros de −999 a 999. Use vírgulas para inserir várias chaves. Busca e remoção: uma chave por vez.</p>
   <p id="input-error" role="alert" hidden></p>
-  <div class="tree-heading">
-    <div>
-      <h2 id="tree-title">Árvore AVL</h2>
-      <p id="tree-description"></p>
-    </div>
-    <span class="state-pill" id="validity">Balanceada</span>
-  </div>
   <div class="visual-grid">
+    <div class="tree-heading">
+      <h2 id="tree-title">Árvore AVL</h2>
+      <span class="state-pill" id="validity">Balanceada</span>
+    </div>
     <section aria-label="Visualização e controles">
       <div class="diagram">
         <div class="canvas" id="canvas">
@@ -184,10 +188,10 @@
         </div>
       </div>
       <div class="stats">
-        <span>Chaves: <strong id="stat-keys">0</strong></span>
+        <span id="keys-stat" hidden>Chaves: <strong id="stat-keys">0</strong></span>
         <span>Nós: <strong id="stat-nodes">0</strong></span>
         <span>Altura: <strong id="stat-height">0</strong></span>
-        <span><span id="extra-label">|FB| máx.</span>: <strong id="stat-extra">0</strong></span>
+        <span id="extra-stat" hidden><span id="extra-label"></span>: <strong id="stat-extra">0</strong></span>
       </div>
       <div class="playback">
         <div class="playback-head"><strong>Passo da operação</strong><span id="step-indicator">1 / 1</span></div>
@@ -211,7 +215,7 @@
     <aside>
       <div class="current-step" aria-live="polite">
         <p class="section-heading">Etapa atual</p>
-        <span class="step-badge" id="step-kind">Análise</span>
+        <span class="step-badge" id="step-kind">Processando</span>
         <h3 id="step-title">Simulação</h3>
         <p id="step-detail"></p>
         <p id="step-note"></p>
@@ -279,6 +283,7 @@
       if (v) v.parent = u.parent;
     }
     min(n) { while (!this.empty(n.left)) n = n.left; return n; }
+    max(n) { while (!this.empty(n.right)) n = n.right; return n; }
     rotateLeft(x) {
       const y = x.right, p = x.parent;
       x.right = y.left;
@@ -351,15 +356,20 @@
       this.rebalance(z);
       return this.finish('Inserção concluída', 'Todos os fatores de balanceamento estão entre −1 e +1.', [z.id]);
     }
-    remove(key) {
+    remove(key, replacement = 'successor') {
       this.start('Remover ' + key, 'Encontre a chave e restaure o equilíbrio dos ancestrais.');
       let z = this.find(key);
       if (!z) return this.finish('Chave não encontrada', 'Nenhuma chave foi removida.', [], 'warning');
       this.record('Nó encontrado', 'A chave será removida da árvore.', [z.id]);
       if (z.left && z.right) {
-        const s = this.min(z.right);
-        this.record('Sucessor em ordem', 'Com dois filhos, substitua pela menor chave da subárvore direita: ' + s.key + '.', [z.id, s.id]);
-        z.key = s.key; z = s;
+        const predecessor = replacement === 'predecessor';
+        const substitute = predecessor ? this.max(z.left) : this.min(z.right);
+        this.record(predecessor ? 'Antecessor em ordem' : 'Sucessor em ordem',
+          'Com dois filhos, substitua pela ' +
+          (predecessor ? 'maior chave da subárvore esquerda: ' : 'menor chave da subárvore direita: ') +
+          substitute.key + '.', [z.id, substitute.id]);
+        z.key = substitute.key;
+        z = substitute;
       }
       const p = z.parent, child = z.left || z.right;
       this.replace(z, child);
@@ -615,9 +625,9 @@
   const $=id=>document.getElementById(id);
   const svg=$('tree-svg'), NS='http://www.w3.org/2000/svg';
   const meta={
-    avl:{name:'Árvore AVL', desc:'', demo:'Exemplo de rotação', detail:'Exemplo guiado do caso ED', sample:[40,20,60,10,30,50,70], theory:'A diferença de altura entre as subárvores de cada nó deve estar entre −1 e +1.',rules:['FB = altura(esq.) − altura(dir.)'],extra:'|FB| máx.'},
-    rb:{name:'Árvore rubro-negra', desc:'Árvore binária de busca que usa cores para controlar o balanceamento.',demo:'Exemplo de recoloração',detail:'Exemplo guiado com tio vermelho',sample:[40,20,60,10,30,50,70,25],theory:'Cores e rotações garantem que o maior caminho da raiz até uma folha NIL tenha no máximo o dobro do menor.',rules:['Raiz e folhas NIL são pretas','Nó vermelho não tem filho vermelho','A partir de cada nó, todos os caminhos até NIL têm igual número de nós pretos'],extra:'Altura negra'},
-    b:{name:'Árvore B', desc:'Árvore de busca multivias: múltiplas chaves por nó, folhas no mesmo nível.',demo:'Exemplo de divisão',detail:'Exemplo guiado de split',sample:[10,20,30,40,50,60,70,80,90],theory:'Cada nó não raiz contém entre t − 1 e 2t − 1 chaves. As folhas ficam no mesmo nível.',rules:['Chaves ordenadas em cada nó','Nós internos têm k + 1 filhos','Divisão, redistribuição e fusão'],extra:'Grau mínimo'}
+    avl:{name:'Árvore AVL',sample:[40,20,60,10,30,50,70], theory:'A diferença de altura entre as subárvores de cada nó deve estar entre −1 e +1.',rules:['FB = altura(esq.) − altura(dir.)'],extra:''},
+    rb:{name:'Árvore rubro-negra',sample:[40,20,60,10,30,50,70,25],theory:'Cores e rotações garantem que o maior caminho da raiz até uma folha NIL tenha no máximo o dobro do menor.',rules:['Raiz e folhas NIL são pretas','Nó vermelho não tem filho vermelho','A partir de cada nó, todos os caminhos até NIL têm igual número de nós pretos'],extra:''},
+    b:{name:'Árvore B',sample:[10,20,30,40,50,60,70,80,90],theory:'Cada nó não raiz contém entre t − 1 e 2t − 1 chaves. As folhas ficam no mesmo nível.',rules:['Chaves ordenadas em cada nó','Nós internos têm k + 1 filhos','Divisão, redistribuição e fusão'],extra:'Grau mínimo'}
   };
   let current='avl', playing=false, timer=null, zoom=1, degree=2;
   const states={};
@@ -633,7 +643,6 @@
   function el(name,attrs={},txt){const n=document.createElementNS(NS,name);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(txt!==undefined)n.textContent=txt;return n;}
   const h=n=>!n?0:1+Math.max(0,...n.children.map(h));
   const fb=n=>h(n.children[0])-h(n.children[1]);
-  function maxFB(n){return n?Math.max(Math.abs(fb(n)),...n.children.map(maxFB)):0;}
   function ownWidth(n){return current==='b'?Math.max(42,n.keys.length*43):48;}
   function layout(n){
     const w=ownWidth(n), binary=current!=='b';
@@ -702,7 +711,7 @@
       svg.append(group);
     }
   }
-  const labels={info:'Análise',change:'Alteração',rotation:'Balanceamento',success:'Concluído',warning:'Atenção'};
+  const labels={info:'Processando',change:'Alteração',rotation:'Balanceamento',success:'Concluído',warning:'Atenção'};
   function renderHistory(){
     const s=state(),list=$('history-list');
     list.replaceChildren();
@@ -718,13 +727,14 @@
   function update(){
     const s=state(),f=frame(),counts=inspect(f.root,current,degree),end=s.index===s.frames.length-1;
     $('stat-keys').textContent=counts.keys;$('stat-nodes').textContent=counts.nodes;$('stat-height').textContent=counts.height-1;
-    $('stat-extra').textContent=current==='avl'?maxFB(f.root):current==='b'?degree:counts.blackHeight;
+    $('stat-extra').textContent=current==='b'?degree:'';
     $('validity').className='state-pill'+(!counts.valid?' warning':'');
     $('validity').replaceChildren(document.createElement('span'),document.createTextNode(counts.valid?(counts.keys?'Balanceada':'Vazia'):'Em ajuste'));
     $('validity').title=counts.valid?'As propriedades estruturais são satisfeitas.':counts.issues.join(' · ');
     $('step-title').textContent=f.title;$('step-detail').textContent=f.detail;
     $('step-kind').textContent=labels[f.kind]||'Pronto';$('step-kind').className='step-badge'+(f.kind==='warning'?' warning':'');
-    $('step-note').textContent=counts.valid?(end?'Estado atual da árvore.':'Visualizando um estado intermediário.'):'Propriedade temporariamente violada: '+counts.issues.join(', ')+'.';
+    $('step-note').textContent=counts.valid?(end?'':'Visualizando um estado intermediário.'):'Propriedade temporariamente violada: '+counts.issues.join(', ')+'.';
+    $('step-note').hidden=!$('step-note').textContent;
     $('progress').max=s.frames.length-1;$('progress').value=s.index;
     $('progress').style.background=`linear-gradient(to right,var(--accent) ${s.frames.length===1?100:s.index/(s.frames.length-1)*100}%,var(--line) 0%)`;
     $('step-indicator').textContent=(s.index+1)+' / '+s.frames.length;
@@ -767,14 +777,16 @@
       b.classList.toggle('active',b.dataset.tree===type);b.setAttribute('aria-selected',String(b.dataset.tree===type));
     });
     const m=meta[type];
-    $('tree-title').textContent=m.name;$('tree-description').textContent=m.desc;$('tree-description').hidden=!m.desc;
-    $('demo-name').textContent=m.demo;$('extra-label').textContent=m.extra;
+    $('tree-title').textContent=m.name;
+    $('replacement-box').hidden=type!=='avl';
+    $('extra-label').textContent=m.extra;$('extra-stat').hidden=type!=='b';
+    $('keys-stat').hidden=type!=='b';
     $('degree-box').hidden=type!=='b';
     $('theory').innerHTML=current==='avl'
       ? '<p>'+m.theory+'</p><p>'+m.rules[0]+'</p>'
       : '<h3>Como funciona?</h3><p>'+m.theory+'</p>'+m.rules.map(x=>'<div class="rule"><b>✓</b><span>'+x+'</span></div>').join('')+'<div class="complexity"><span>Busca, inserção, remoção</span><strong>O(log n)</strong></div>';
     const legend=type==='rb'?'<span class="legend-item"><i class="legend-dot black"></i>Preto</span><span class="legend-item"><i class="legend-dot red"></i>Vermelho</span>':type==='b'?'<span class="legend-item"><i class="legend-dot btree"></i>Nó com chaves</span>':'<span class="legend-item"><i class="legend-dot"></i>Nó</span><span class="legend-item"><i class="legend-tag">+1</i>Fator de balanceamento</span>';
-    $('legend').innerHTML=legend+'<span class="legend-item"><i class="legend-dot highlight"></i>Em análise</span>';
+    $('legend').innerHTML=legend+'<span class="legend-item"><i class="legend-dot highlight"></i>Processando</span>';
     $('input-error').hidden=true;renderHistory();update();
   }
   function showError(message){$('input-error').textContent=message;$('input-error').hidden=false;$('key-input').focus();}
@@ -788,14 +800,11 @@
     const t=state().tree;
     if(op==='insert'&&new Set([...inspect(t.snapshot(),current,degree).values,...values]).size>48)return showError('Limite visual de 48 chaves. Remova algumas ou limpe a árvore.');
     $('input-error').hidden=true;const frames=[];
-    for(const k of values)frames.push(...t[op](k));
+    for (const k of values) {
+      if (op==='remove' && current==='avl') frames.push(...t.remove(k,$('delete-strategy').value));
+      else frames.push(...t[op](k));
+    }
     $('key-input').value='';setFrames(frames);
-  }
-  function demo(){
-    zoom=1;
-    if(current==='avl'){startState(current,[30,10]);setFrames(state().tree.insert(20));}
-    else if(current==='rb'){startState(current,[20,10,30]);setFrames(state().tree.insert(5));}
-    else {const seq=Array.from({length:2*degree-1},(_,i)=>(i+1)*10);startState(current,seq);setFrames(state().tree.insert(2*degree*10));}
   }
   function random(){
     const keys=new Set();while(keys.size<9)keys.add(1+Math.floor(Math.random()*98));
@@ -805,7 +814,7 @@
   $('insert').addEventListener('click',()=>operation('insert'));$('remove').addEventListener('click',()=>operation('remove'));$('search').addEventListener('click',()=>operation('search'));
   $('key-input').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();operation('insert');}});
   $('key-input').addEventListener('input',()=>$('input-error').hidden=true);
-  $('demo').addEventListener('click',demo);$('random').addEventListener('click',random);
+  $('random').addEventListener('click',random);
   $('clear').addEventListener('click',()=>{pause();startState(current);zoom=1;renderHistory();update();});
   $('degree').addEventListener('change',()=>{pause();degree=Number($('degree').value);startState('b');zoom=1;renderHistory();update();});
   $('play').addEventListener('click',play);$('prev').addEventListener('click',()=>go(state().index-1));$('next').addEventListener('click',()=>go(state().index+1));
