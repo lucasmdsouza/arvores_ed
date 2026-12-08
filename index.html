@@ -131,12 +131,11 @@
 <main>
   <header>
     <h1>Simulador de Árvores</h1>
-    <p>Estruturas de Dados &middot; AVL, rubro-negra e árvore B</p>
   </header>
   <nav class="tree-tabs" role="tablist" aria-label="Escolha a árvore">
     <button class="tree-tab active" data-tree="avl" role="tab" aria-selected="true">AVL</button>
-    <button class="tree-tab" data-tree="rb" role="tab" aria-selected="false">Rubro-negra</button>
     <button class="tree-tab" data-tree="b" role="tab" aria-selected="false">Árvore B</button>
+    <button class="tree-tab" data-tree="rb" role="tab" aria-selected="false">Rubro-negra</button>
   </nav>
   <div class="operations">
     <div class="field">
@@ -203,7 +202,7 @@
           </div>
           <label class="speed-control">Velocidade
             <select id="speed" aria-label="Velocidade">
-              <option value="1600">0,5×</option><option value="850" selected>1×</option><option value="420">2×</option><option value="220">4×</option>
+              <option value="1600">0,5×</option><option value="850" selected>1×</option>
             </select>
           </label>
         </div>
@@ -225,7 +224,6 @@
     <summary>Propriedades da árvore</summary>
     <div id="theory"></div>
   </details>
-  <footer>Altura medida em níveis (árvore vazia = 0). As folhas NIL da rubro-negra não são desenhadas. Cada operação parte do estado final da anterior.</footer>
 </main>
 
 <!-- Implementação das estruturas de dados. -->
@@ -617,7 +615,7 @@
   const $=id=>document.getElementById(id);
   const svg=$('tree-svg'), NS='http://www.w3.org/2000/svg';
   const meta={
-    avl:{name:'Árvore AVL', desc:'Árvore binária de busca com fator de balanceamento entre −1 e +1.', demo:'Exemplo de rotação', detail:'Exemplo guiado do caso ED', sample:[40,20,60,10,30,50,70], theory:'A diferença de altura entre as subárvores de cada nó não pode exceder 1.',rules:['FB = altura(esq.) − altura(dir.)','FB ∈ {−1, 0, +1}','Rotações simples ou duplas'],extra:'|FB| máx.'},
+    avl:{name:'Árvore AVL', desc:'', demo:'Exemplo de rotação', detail:'Exemplo guiado do caso ED', sample:[40,20,60,10,30,50,70], theory:'A diferença de altura entre as subárvores de cada nó deve estar entre −1 e +1.',rules:['FB = altura(esq.) − altura(dir.)'],extra:'|FB| máx.'},
     rb:{name:'Árvore rubro-negra', desc:'Árvore binária de busca que usa cores para controlar o balanceamento.',demo:'Exemplo de recoloração',detail:'Exemplo guiado com tio vermelho',sample:[40,20,60,10,30,50,70,25],theory:'Cores e rotações garantem que o maior caminho da raiz até uma folha NIL tenha no máximo o dobro do menor.',rules:['Raiz e folhas NIL são pretas','Nó vermelho não tem filho vermelho','A partir de cada nó, todos os caminhos até NIL têm igual número de nós pretos'],extra:'Altura negra'},
     b:{name:'Árvore B', desc:'Árvore de busca multivias: múltiplas chaves por nó, folhas no mesmo nível.',demo:'Exemplo de divisão',detail:'Exemplo guiado de split',sample:[10,20,30,40,50,60,70,80,90],theory:'Cada nó não raiz contém entre t − 1 e 2t − 1 chaves. As folhas ficam no mesmo nível.',rules:['Chaves ordenadas em cada nó','Nós internos têm k + 1 filhos','Divisão, redistribuição e fusão'],extra:'Grau mínimo'}
   };
@@ -680,7 +678,7 @@
     for(const p of pts){
       const {x,y,n,w}=p, active=f.active.includes(n.id);
       const group=el('g',{class:'tree-node'});
-      const title=el('title',{},current==='avl'?`Chave ${n.keys[0]} · FB = ${fb(n)} · Altura = ${h(n)}`:current==='rb'?`Chave ${n.keys[0]} · ${n.color==='red'?'Vermelho':'Preto'}`:`Chaves: ${n.keys.join(', ')||'nó vazio'}`);
+      const title=el('title',{},current==='avl'?`Chave ${n.keys[0]} · FB = ${fb(n)} · Altura = ${h(n)-1}`:current==='rb'?`Chave ${n.keys[0]} · ${n.color==='red'?'Vermelho':'Preto'}`:`Chaves: ${n.keys.join(', ')||'nó vazio'}`);
       group.append(title);
       if(current==='b'){
         if(active)group.append(el('rect',{x:x-w/2-5,y:y-25,width:w+10,height:50,rx:11,class:'node-ring'}));
@@ -719,7 +717,7 @@
   }
   function update(){
     const s=state(),f=frame(),counts=inspect(f.root,current,degree),end=s.index===s.frames.length-1;
-    $('stat-keys').textContent=counts.keys;$('stat-nodes').textContent=counts.nodes;$('stat-height').textContent=counts.height;
+    $('stat-keys').textContent=counts.keys;$('stat-nodes').textContent=counts.nodes;$('stat-height').textContent=counts.height-1;
     $('stat-extra').textContent=current==='avl'?maxFB(f.root):current==='b'?degree:counts.blackHeight;
     $('validity').className='state-pill'+(!counts.valid?' warning':'');
     $('validity').replaceChildren(document.createElement('span'),document.createTextNode(counts.valid?(counts.keys?'Balanceada':'Vazia'):'Em ajuste'));
@@ -769,10 +767,12 @@
       b.classList.toggle('active',b.dataset.tree===type);b.setAttribute('aria-selected',String(b.dataset.tree===type));
     });
     const m=meta[type];
-    $('tree-title').textContent=m.name;$('tree-description').textContent=m.desc;
+    $('tree-title').textContent=m.name;$('tree-description').textContent=m.desc;$('tree-description').hidden=!m.desc;
     $('demo-name').textContent=m.demo;$('extra-label').textContent=m.extra;
     $('degree-box').hidden=type!=='b';
-    $('theory').innerHTML='<h3>Como funciona?</h3><p>'+m.theory+'</p>'+m.rules.map(x=>'<div class="rule"><b>✓</b><span>'+x+'</span></div>').join('')+'<div class="complexity"><span>Busca, inserção, remoção</span><strong>O(log n)</strong></div>';
+    $('theory').innerHTML=current==='avl'
+      ? '<p>'+m.theory+'</p><p>'+m.rules[0]+'</p>'
+      : '<h3>Como funciona?</h3><p>'+m.theory+'</p>'+m.rules.map(x=>'<div class="rule"><b>✓</b><span>'+x+'</span></div>').join('')+'<div class="complexity"><span>Busca, inserção, remoção</span><strong>O(log n)</strong></div>';
     const legend=type==='rb'?'<span class="legend-item"><i class="legend-dot black"></i>Preto</span><span class="legend-item"><i class="legend-dot red"></i>Vermelho</span>':type==='b'?'<span class="legend-item"><i class="legend-dot btree"></i>Nó com chaves</span>':'<span class="legend-item"><i class="legend-dot"></i>Nó</span><span class="legend-item"><i class="legend-tag">+1</i>Fator de balanceamento</span>';
     $('legend').innerHTML=legend+'<span class="legend-item"><i class="legend-dot highlight"></i>Em análise</span>';
     $('input-error').hidden=true;renderHistory();update();
