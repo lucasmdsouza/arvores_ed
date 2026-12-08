@@ -1,6 +1,6 @@
 # Simulador de Árvores
 
-Simulador interativo de árvores AVL, B e rubro-negras, desenvolvido para consolidar os conhecimentos adquiridos na disciplina de Estruturas de Dados da UFMG e auxiliar outros estudantes na compreensão dessas estruturas.
+Simulador interativo de árvores AVL, B e rubro-negras, desenvolvido para consolidar os conhecimentos adquiridos na disciplina de Estruturas de Dados e auxiliar outros estudantes na compreensão dessas estruturas.
 
 **[Acessar o simulador](https://lucasmdsouza.github.io/arvores_ed/)**
 
