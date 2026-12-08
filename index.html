@@ -158,8 +158,8 @@
       </select>
     </div>
     <div class="field" id="degree-box" hidden>
-      <label for="degree">Grau mínimo (t)</label>
-      <select id="degree" title="Alterar o grau mínimo reinicia a árvore B"><option value="2">2</option><option value="3">3</option><option value="4">4</option></select>
+      <label for="degree">Ordem (m)</label>
+      <select id="degree" title="Alterar a ordem m reinicia a árvore B"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option></select>
     </div>
   </div>
   <p class="input-note">Inteiros de −999 a 999. Use vírgulas para inserir várias chaves. Busca e remoção: uma chave por vez.</p>
@@ -206,7 +206,7 @@
           </div>
           <label class="speed-control">Velocidade
             <select id="speed" aria-label="Velocidade">
-              <option value="1600">0,5×</option><option value="850" selected>1×</option>
+              <option value="1600">0,5×</option><option value="850" selected>1×</option><option value="425">2×</option>
             </select>
           </label>
         </div>
@@ -476,7 +476,7 @@
     }
   }
   class BTree extends Recorder {
-    constructor(t=2) { super(); this.t = t; this.root = null; }
+    constructor(m=2) { super(); this.m = m; this.root = null; }
     node(keys=[], children=[]) { return {id:this.id(),keys,children}; }
     snapshot() { return bSnapshot(this.root); }
     lower(n,k) { let i=0; while (i<n.keys.length && n.keys[i]<k) i++; return i; }
@@ -497,33 +497,47 @@
       }
       return this.finish('Chave não encontrada', 'A busca chegou ao fim do caminho.', [], 'warning');
     }
-    split(p,i) {
-      const n = p.children[i], t = this.t, median = n.keys[t-1];
-      this.record('Nó cheio', 'O nó atingiu ' + (2*t-1) + ' chaves. A mediana ' + median + ' será promovida.', [n.id], 'warning');
-      const r = this.node(n.keys.splice(t), n.children.splice(t));
-      n.keys.pop(); p.keys.splice(i,0,median); p.children.splice(i+1,0,r);
-      this.record('Divisão (split)', 'A mediana sobe para o pai; as chaves restantes ficam separadas em dois nós.', [p.id,n.id,r.id], 'rotation');
+    // Convenção de Ziviani: ordem m, até 2m chaves por nó.
+    // Divide após inserir a (2m+1)-ésima chave; promove a mediana.
+    split(n) {
+      const m = this.m, median = n.keys[m];
+      this.record('Nó com excesso de chaves', 'O nó tem ' + n.keys.length + ' chaves (máximo: ' + (2*m) + '). A mediana ' + median + ' será promovida.', [n.id], 'warning');
+      const right = this.node(n.keys.splice(m+1), n.children.splice(m+1));
+      n.keys.pop();
+      return {median, right};
     }
     insert(k) {
-      this.start('Inserir ' + k, 'Desça até uma folha, dividindo previamente nós cheios.');
+      this.start('Inserir ' + k, 'Desça até a folha correspondente. Se exceder 2m chaves, divida o nó na subida.');
       if (this.find(k)) return this.finish('Chave duplicada','Este simulador trabalha com chaves únicas.',[],'warning');
       if (!this.root) {
         this.root = this.node([k]);
         return this.finish('Raiz criada', 'A primeira chave está na raiz.', [this.root.id]);
       }
-      if (this.root.keys.length === 2*this.t-1) {
-        this.root = this.node([], [this.root]); this.split(this.root,0);
-      }
       let n = this.root;
+      const path = [];
       while (n.children.length) {
-        let i = this.lower(n,k);
+        const i = this.lower(n,k);
         this.record('Descida', 'Escolha o filho correspondente ao intervalo da chave ' + k + '.', [n.id]);
-        if (n.children[i].keys.length === 2*this.t-1) { this.split(n,i); if (k>n.keys[i]) i++; }
+        path.push({parent:n,index:i});
         n = n.children[i];
       }
       n.keys.splice(this.lower(n,k),0,k);
       this.record('Chave inserida', 'A chave foi inserida na posição ordenada da folha.', [n.id], 'change');
-      return this.finish('Inserção concluída', 'Todas as folhas continuam no mesmo nível.', [n.id]);
+      const leafId = n.id;
+      while (n.keys.length > 2*this.m) {
+        const {median,right} = this.split(n);
+        if (!path.length) {
+          this.root = this.node([median],[n,right]);
+          this.record('Divisão da raiz', 'A mediana ' + median + ' forma uma nova raiz; cada filho fica com ' + this.m + ' chaves.', [this.root.id,n.id,right.id], 'rotation');
+          break;
+        }
+        const {parent,index} = path.pop();
+        parent.keys.splice(index,0,median);
+        parent.children.splice(index+1,0,right);
+        this.record('Divisão (split)', 'A mediana ' + median + ' sobe para o pai; os dois nós resultantes ficam com ' + this.m + ' chaves cada.', [parent.id,n.id,right.id], 'rotation');
+        n = parent;
+      }
+      return this.finish('Inserção concluída', 'Todas as folhas continuam no mesmo nível.', [leafId]);
     }
     merge(p,i) {
       const a = p.children[i], b = p.children[i+1], k = p.keys.splice(i,1)[0];
@@ -543,39 +557,56 @@
       if (right.children.length) n.children.push(right.children.shift());
       this.record('Redistribuição pela direita', 'Uma chave do irmão sobe ao pai e o separador desce para o filho.', [p.id,n.id,right.id], 'rotation');
     }
-    extreme(n,right) {
-      while (n.children.length) n = n.children[right ? n.children.length-1 : 0];
-      return n.keys[right ? n.keys.length-1 : 0];
-    }
-    deleteFrom(n,k) {
-      let i = this.lower(n,k);
-      if (n.keys[i] === k) {
-        if (!n.children.length) {
-          n.keys.splice(i,1); this.record('Remoção na folha', 'A chave ' + k + ' foi removida.', [n.id], 'change'); return;
-        }
-        if (n.children[i].keys.length >= this.t) {
-          const pred = this.extreme(n.children[i],true);
-          this.record('Substituir pelo predecessor', 'A chave ' + pred + ' substitui ' + k + ' no nó interno.', [n.id], 'change');
-          n.keys[i]=pred; this.deleteFrom(n.children[i],pred);
-        } else if (n.children[i+1].keys.length >= this.t) {
-          const succ = this.extreme(n.children[i+1],false);
-          this.record('Substituir pelo sucessor', 'A chave ' + succ + ' substitui ' + k + ' no nó interno.', [n.id], 'change');
-          n.keys[i]=succ; this.deleteFrom(n.children[i+1],succ);
-        } else this.deleteFrom(this.merge(n,i),k);
-      } else if (n.children.length) {
-        if (n.children[i].keys.length === this.t-1) {
-          if (i>0 && n.children[i-1].keys.length>=this.t) this.borrowLeft(n,i);
-          else if (i<n.keys.length && n.children[i+1].keys.length>=this.t) this.borrowRight(n,i);
-          else if (i<n.keys.length) this.merge(n,i);
-          else { this.merge(n,i-1); i--; }
-        }
-        this.deleteFrom(n.children[i],k);
+    // Corrige subocupação na volta da remoção.
+    // Assim como nos slides, usa a irmã da direita quando existe;
+    // caso contrário, usa a irmã da esquerda.
+    restore(p,i) {
+      const n = p.children[i];
+      if (n.keys.length >= this.m) return;
+      this.record('Nó com poucas chaves', 'O nó ficou com ' + n.keys.length + ' chaves (mínimo: ' + this.m + '). É necessário reconstituí-lo.', [n.id,p.id], 'warning');
+      if (i < p.keys.length) {
+        if (p.children[i+1].keys.length > this.m) this.borrowRight(p,i);
+        else this.merge(p,i);
+      } else {
+        if (p.children[i-1].keys.length > this.m) this.borrowLeft(p,i);
+        else this.merge(p,i-1);
       }
     }
     remove(k) {
-      this.start('Remover '+k,'Garanta chaves suficientes nos nós do caminho antes de descer.');
+      this.start('Remover '+k,'Localize a chave, remova-a de uma folha e corrija os nós com menos de m chaves na volta.');
       if (!this.find(k)) return this.finish('Chave não encontrada','Nenhuma chave foi removida.',[],'warning');
-      this.deleteFrom(this.root,k);
+      let n = this.root, i = this.lower(n,k);
+      const path = [];
+      while (n.keys[i] !== k) {
+        this.record('Descida', 'Escolha o filho correspondente ao intervalo da chave ' + k + '.', [n.id]);
+        path.push({parent:n,index:i});
+        n = n.children[i];
+        i = this.lower(n,k);
+      }
+      if (n.children.length) {
+        const target = n, targetIndex = i;
+        // Antecessor: o maior registro da subárvore imediatamente à esquerda.
+        path.push({parent:n,index:i});
+        n = n.children[i];
+        while (n.children.length) {
+          this.record('Buscando o antecessor', 'Siga para o filho mais à direita da subárvore esquerda.', [n.id]);
+          const j = n.children.length-1;
+          path.push({parent:n,index:j});
+          n = n.children[j];
+        }
+        const pred = n.keys[n.keys.length-1];
+        this.record('Antecessor encontrado', 'A maior chave da subárvore esquerda é ' + pred + '.', [target.id,n.id]);
+        target.keys[targetIndex] = n.keys.pop();
+        this.record('Substituir pelo antecessor', 'A chave ' + pred + ' substitui ' + k + ' no nó interno e sai de sua folha de origem.', [target.id,n.id], 'change');
+      } else {
+        n.keys.splice(i,1);
+        this.record('Remoção na folha', 'A chave ' + k + ' foi removida.', [n.id], 'change');
+      }
+      while (path.length && n.keys.length < this.m) {
+        const {parent,index} = path.pop();
+        this.restore(parent,index);
+        n = parent;
+      }
       if (this.root.keys.length === 0) {
         this.root = this.root.children[0] || null;
         this.record('Ajuste da raiz','A raiz vazia foi substituída por seu único filho, se existir.',this.root?[this.root.id]:[],'change');
@@ -584,14 +615,14 @@
     }
   }
   // Validação estrutural independente, usada pela aplicação e pelos testes.
-  function inspect(root, type, t=2) {
+  function inspect(root, type, m=2) {
     const issues=[], keys=[], leaves=[]; let nodes=0;
     const visit = (n, depth, lo=-Infinity, hi=Infinity, isRoot=false) => {
       if (!n) return {height:0, black:1};
       nodes++; keys.push(...n.keys);
       if (!n.keys.length || n.keys.some((k,i)=>k<=lo || k>=hi || (i>0 && k<=n.keys[i-1]))) issues.push('Ordem das chaves');
       if (type==='b') {
-        if (n.keys.length>2*t-1 || (!isRoot && n.keys.length<t-1)) issues.push('Ocupação dos nós');
+        if (n.keys.length>2*m || (!isRoot && n.keys.length<m)) issues.push('Ocupação dos nós');
         if (!n.children.length) { leaves.push(depth); return {height:1,black:0}; }
         if (n.children.length!==n.keys.length+1) issues.push('Quantidade de filhos');
         const heights=n.children.map((child,i)=>visit(child,depth+1,i===0?lo:n.keys[i-1],i===n.keys.length?hi:n.keys[i]).height);
@@ -627,7 +658,7 @@
   const meta={
     avl:{name:'Árvore AVL',sample:[40,20,60,10,30,50,70], theory:'A diferença de altura entre as subárvores de cada nó deve estar entre −1 e +1.',rules:['FB = altura(esq.) − altura(dir.)'],extra:''},
     rb:{name:'Árvore rubro-negra',sample:[40,20,60,10,30,50,70,25],theory:'Cores e rotações garantem que o maior caminho da raiz até uma folha NIL tenha no máximo o dobro do menor.',rules:['Raiz e folhas NIL são pretas','Nó vermelho não tem filho vermelho','A partir de cada nó, todos os caminhos até NIL têm igual número de nós pretos'],extra:''},
-    b:{name:'Árvore B',sample:[10,20,30,40,50,60,70,80,90],theory:'Cada nó não raiz contém entre t − 1 e 2t − 1 chaves. As folhas ficam no mesmo nível.',rules:['Chaves ordenadas em cada nó','Nós internos têm k + 1 filhos','Divisão, redistribuição e fusão'],extra:'Grau mínimo'}
+    b:{name:'Árvore B',sample:[10,20,30,40,50,60,70,80,90],rules:['Chaves ordenadas em cada nó','Nós internos têm k + 1 filhos','Cada nó não raiz contém entre m e 2m chaves'],extra:'Ordem (m)'}
   };
   let current='avl', playing=false, timer=null, zoom=1, degree=2;
   const states={};
@@ -784,6 +815,8 @@
     $('degree-box').hidden=type!=='b';
     $('theory').innerHTML=current==='avl'
       ? '<p>'+m.theory+'</p><p>'+m.rules[0]+'</p>'
+      : current==='b'
+      ? m.rules.map(x=>'<div class="rule"><span>'+x+'</span></div>').join('')
       : '<h3>Como funciona?</h3><p>'+m.theory+'</p>'+m.rules.map(x=>'<div class="rule"><b>✓</b><span>'+x+'</span></div>').join('')+'<div class="complexity"><span>Busca, inserção, remoção</span><strong>O(log n)</strong></div>';
     const legend=type==='rb'?'<span class="legend-item"><i class="legend-dot black"></i>Preto</span><span class="legend-item"><i class="legend-dot red"></i>Vermelho</span>':type==='b'?'<span class="legend-item"><i class="legend-dot btree"></i>Nó com chaves</span>':'<span class="legend-item"><i class="legend-dot"></i>Nó</span><span class="legend-item"><i class="legend-tag">+1</i>Fator de balanceamento</span>';
     $('legend').innerHTML=legend+'<span class="legend-item"><i class="legend-dot highlight"></i>Processando</span>';
