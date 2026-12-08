@@ -5,12 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Simulador de árvores AVL, rubro-negras e B para estudo de Estruturas de Dados.">
   <title>Simulador de Árvores</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2048%22%20fill%3D%22none%22%20stroke%3D%22%23205a91%22%20stroke-width%3D%222.1%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M21.2%2012.2%2014.8%2020.8%20M26.8%2012.2%2033.2%2020.8%20M10.7%2027.3%207.3%2035.7%20M15.3%2027.3%2019.7%2035.7%20M37.3%2027.3%2040.7%2035.7%22%2F%3E%3Ccircle%20cx%3D%2224%22%20cy%3D%228%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2224%22%20r%3D%224%22%2F%3E%3Ccircle%20cx%3D%2236%22%20cy%3D%2224%22%20r%3D%224%22%2F%3E%3Ccircle%20cx%3D%226%22%20cy%3D%2239%22%20r%3D%223.5%22%2F%3E%3Ccircle%20cx%3D%2221%22%20cy%3D%2239%22%20r%3D%223.5%22%20fill%3D%22%23205a91%22%2F%3E%3Ccircle%20cx%3D%2242%22%20cy%3D%2239%22%20r%3D%223.5%22%2F%3E%3C%2Fsvg%3E">
   <style>
     :root { --accent: #205a91; --line: #d4d8dc; --muted: #616970; }
     * { box-sizing: border-box; }
     body { margin: 0; color: #24282c; background: #fff; font-family: Arial, Helvetica, sans-serif; font-size: 15px; line-height: 1.5; }
     main { max-width: 1180px; margin: 0 auto; padding: 28px 28px 24px; }
     h1 { margin: 0; font-size: 29px; font-weight: 700; letter-spacing: -.6px; }
+    .site-title { display: flex; align-items: center; gap: 11px; }
+    .site-title .tree-mark { width: 40px; height: 40px; flex: none; color: var(--accent); }
     h2 { font-size: 19px; margin: 0; }
     h3 { font-size: 15px; margin: 0 0 5px; }
     p { margin: 0; }
@@ -105,15 +108,16 @@
     summary { cursor: pointer; font-weight: 600; font-size: 14px; }
     #theory { margin-top: 10px; font-size: 14px; }
     #theory p { margin: 0 0 8px; color: var(--muted); }
-    .rule { display: flex; gap: 7px; margin: 3px 0; }
-    .complexity { margin-top: 9px; }
-    .complexity strong { color: var(--accent); margin-left: 5px; }
-    footer { color: var(--muted); margin-top: 18px; font-size: 12px; }
+    footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 14px; color: var(--muted); margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 12px; }
+    footer nav { display: inline-flex; align-items: center; gap: 12px; }
+    footer a { color: var(--accent); text-decoration: none; }
+    footer a:hover, footer a:focus-visible { text-decoration: underline; }
     [hidden] { display: none !important; }
     @media (max-width: 1000px) { .extras { margin-left: 0; } }
     @media (max-width: 760px) {
       main { padding: 18px 14px; }
       h1 { font-size: 24px; }
+      .site-title .tree-mark { width: 34px; height: 34px; }
       header { margin-bottom: 17px; }
       .tree-tab { padding: 7px 12px; }
       .operations { gap: 6px; }
@@ -131,7 +135,17 @@
 <body>
 <main>
   <header>
-    <h1>Simulador de Árvores</h1>
+    <h1 class="site-title">Simulador de Árvores
+      <svg class="tree-mark" viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21.2 12.2 14.8 20.8 M26.8 12.2 33.2 20.8 M10.7 27.3 7.3 35.7 M15.3 27.3 19.7 35.7 M37.3 27.3 40.7 35.7"/>
+        <circle cx="24" cy="8" r="5"/>
+        <circle cx="12" cy="24" r="4"/>
+        <circle cx="36" cy="24" r="4"/>
+        <circle cx="6" cy="39" r="3.5"/>
+        <circle cx="21" cy="39" r="3.5" fill="currentColor"/>
+        <circle cx="42" cy="39" r="3.5"/>
+      </svg>
+    </h1>
   </header>
   <nav class="tree-tabs" role="tablist" aria-label="Escolha a árvore">
     <button class="tree-tab active" data-tree="avl" role="tab" aria-selected="true">AVL</button>
@@ -141,7 +155,7 @@
   <div class="operations">
     <div class="field">
       <label for="key-input">Chave ou sequência</label>
-      <input type="text" id="key-input" placeholder="Ex.: 10, 20, 30" autocomplete="off" maxlength="90">
+      <input type="text" id="key-input" placeholder="Ex.: 10, 20, 30" autocomplete="off" maxlength="160">
     </div>
     <button id="insert" class="primary">Inserir</button>
     <button id="search">Buscar</button>
@@ -162,7 +176,7 @@
       <select id="degree" title="Alterar a ordem m reinicia a árvore B"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option></select>
     </div>
   </div>
-  <p class="input-note">Inteiros de −999 a 999. Use vírgulas para inserir várias chaves. Busca e remoção: uma chave por vez.</p>
+  <p class="input-note">Inteiros de −999 a 999. Insira até 20 chaves separadas por vírgulas. Busca e remoção: uma chave por vez.</p>
   <p id="input-error" role="alert" hidden></p>
   <div class="visual-grid">
     <div class="tree-heading">
@@ -228,6 +242,13 @@
     <summary>Propriedades da árvore</summary>
     <div id="theory"></div>
   </details>
+  <footer>
+    <span>Desenvolvido por Lucas Morais de Souza</span>
+    <nav aria-label="Perfis do desenvolvedor">
+      <a href="https://www.linkedin.com/in/lucas-morais-de-souza-804b3623a/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+      <a href="https://github.com/lucasmdsouza" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </nav>
+  </footer>
 </main>
 
 <!-- Implementação das estruturas de dados. -->
@@ -657,7 +678,7 @@
   const svg=$('tree-svg'), NS='http://www.w3.org/2000/svg';
   const meta={
     avl:{name:'Árvore AVL',sample:[40,20,60,10,30,50,70], theory:'A diferença de altura entre as subárvores de cada nó deve estar entre −1 e +1.',rules:['FB = altura(esq.) − altura(dir.)'],extra:''},
-    rb:{name:'Árvore rubro-negra',sample:[40,20,60,10,30,50,70,25],theory:'Cores e rotações garantem que o maior caminho da raiz até uma folha NIL tenha no máximo o dobro do menor.',rules:['Raiz e folhas NIL são pretas','Nó vermelho não tem filho vermelho','A partir de cada nó, todos os caminhos até NIL têm igual número de nós pretos'],extra:''},
+    rb:{name:'Árvore rubro-negra',sample:[40,20,60,10,30,50,70,25],rules:['Raiz e folhas NIL são pretas','Nó vermelho não tem filho vermelho','A partir de cada nó, todos os caminhos até NIL têm igual número de nós pretos'],extra:''},
     b:{name:'Árvore B',sample:[10,20,30,40,50,60,70,80,90],rules:['Chaves ordenadas em cada nó','Nós internos têm k + 1 filhos','Cada nó não raiz contém entre m e 2m chaves'],extra:'Ordem (m)'}
   };
   let current='avl', playing=false, timer=null, zoom=1, degree=2;
@@ -815,9 +836,7 @@
     $('degree-box').hidden=type!=='b';
     $('theory').innerHTML=current==='avl'
       ? '<p>'+m.theory+'</p><p>'+m.rules[0]+'</p>'
-      : current==='b'
-      ? m.rules.map(x=>'<div class="rule"><span>'+x+'</span></div>').join('')
-      : '<h3>Como funciona?</h3><p>'+m.theory+'</p>'+m.rules.map(x=>'<div class="rule"><b>✓</b><span>'+x+'</span></div>').join('')+'<div class="complexity"><span>Busca, inserção, remoção</span><strong>O(log n)</strong></div>';
+      : m.rules.map(x=>'<p>'+x+'</p>').join('');
     const legend=type==='rb'?'<span class="legend-item"><i class="legend-dot black"></i>Preto</span><span class="legend-item"><i class="legend-dot red"></i>Vermelho</span>':type==='b'?'<span class="legend-item"><i class="legend-dot btree"></i>Nó com chaves</span>':'<span class="legend-item"><i class="legend-dot"></i>Nó</span><span class="legend-item"><i class="legend-tag">+1</i>Fator de balanceamento</span>';
     $('legend').innerHTML=legend+'<span class="legend-item"><i class="legend-dot highlight"></i>Processando</span>';
     $('input-error').hidden=true;renderHistory();update();
@@ -827,7 +846,7 @@
     const raw=$('key-input').value.trim();
     if(!raw)return showError('Digite pelo menos uma chave.');
     const parts=raw.split(',').map(s=>s.trim());
-    if(parts.length>12||parts.some(p=>!/^[-+]?\d+$/.test(p)||Math.abs(Number(p))>999))return showError('Use até 12 inteiros entre −999 e 999.');
+    if(parts.length>20||parts.some(p=>!/^[-+]?\d+$/.test(p)||Math.abs(Number(p))>999))return showError('Use até 20 inteiros entre −999 e 999.');
     const values=parts.map(Number);
     if(values.length>1&&op!=='insert')return showError('Busca e remoção aceitam uma chave por vez.');
     const t=state().tree;
